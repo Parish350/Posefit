@@ -1,0 +1,21 @@
+{
+  "name": "posefit-arcade",
+  "version": "1.0.0",
+  "description": "Webcam-powered fitness arcade game using TensorFlow.js and MoveNet",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx serve .",
+    "test": "node test/exercises.test.js"
+  },
+  "keywords": [
+    "fitness",
+    "arcade",
+    "tensorflow",
+    "movenet",
+    "webrtc",
+    "gamification",
+    "exercise"
+  ],
+  "author": "JetLearn",
+  "license": "MIT"
+}

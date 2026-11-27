@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoseFit Arcade | AI Motion-Tracked Fitness Game</title>
+  <link rel="stylesheet" href="css/arcade.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>" />
+
+  <!-- TensorFlow.js and MoveNet Pose Detection -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.17.0/dist/tf-core.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.17.0/dist/tf-converter.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.17.0/dist/tf-backend-webgl.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+</head>
+<body>
+
+  <!-- Retro Arcade Top Navigation -->
+  <header class="arcade-header">
+    <div class="brand">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">POSEFIT <span>ARCADE</span></div>
+      <div class="badge-tag">TFJS MOVNET</div>
+    </div>
+    <div class="header-controls">
+      <button id="btn-toggle-sound" class="btn-arcade-sm">🔊 SOUND: ON</button>
+      <button id="btn-open-leaderboard" class="btn-arcade-sm">🏆 HIGH SCORES</button>
+      <button id="btn-open-guide" class="btn-arcade-sm">📖 GUIDE</button>
+    </div>
+  </header>
+
+  <!-- Main Game Stage -->
+  <main class="arcade-container">
+
+    <!-- Left Sidebar: Modes & 10 Exercises -->
+    <aside class="arcade-sidebar">
+
+      <!-- Mode Selector -->
+      <div class="panel-card">
+        <div class="panel-title">🎮 SELECT MODE</div>
+        <div class="mode-toggle-group">
+          <button id="mode-free" class="btn-mode-toggle active">
+            ♾️ FREE PLAY
+          </button>
+          <button id="mode-30s" class="btn-mode-toggle">
+            ⏱️ 30s CHALLENGE
+          </button>
+        </div>
+      </div>
+
+      <!-- 10 Exercises Selector List -->
+      <div class="panel-card" style="flex: 1;">
+        <div class="panel-title">🎯 10 EXERCISES</div>
+        <div id="exercise-grid" class="exercise-list-scroll">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+
+      <!-- Quick Shortcuts -->
+      <div class="panel-card">
+        <div class="panel-title">⌨️ HOTKEYS</div>
+        <div style="font-size: 12px; color: var(--text-muted); line-height: 1.8;">
+          <kbd style="color:var(--neon-cyan)">[SPACE]</kbd> Pause / Resume<br/>
+          <kbd style="color:var(--neon-gold)">[D]</kbd> Demo Simulation Mode<br/>
+          <kbd style="color:var(--neon-magenta)">[M]</kbd> Mute / Unmute Audio
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Arcade Arena & Live Stream -->
+    <section class="arcade-viewport-wrapper">
+
+      <div class="viewport-arena">
+        <!-- Live Video Element -->
+        <video id="webcam-video" autoplay playsinline muted></video>
+
+        <!-- Overlaid Skeleton & Pose Canvas -->
+        <canvas id="skeleton-canvas"></canvas>
+
+        <!-- Overlaid Particles & Floaters Canvas -->
+        <canvas id="particle-canvas"></canvas>
+
+        <!-- Real-Time HUD Layer -->
+        <div class="hud-layer">
+          
+          <!-- Top Stats Bar -->
+          <div class="hud-top-bar">
+            
+            <!-- Left: Exercise & Multiplier -->
+            <div class="hud-block">
+              <div id="hud-exercise-name" class="hud-label" style="color: var(--neon-cyan); font-size: 12px;">SQUATS</div>
+              <div style="display: flex; align-items: baseline; gap: 8px;">
+                <span class="hud-label">SCORE:</span>
+                <span id="hud-score" class="hud-val-lg hud-val-gold">0</span>
+              </div>
+              <div id="combo-pill" class="hud-combo-badge">COMBO x1.0!</div>
+            </div>
+
+            <!-- Center: 30s Challenge Timer -->
+            <div id="timer-container" class="hud-center-timer hidden">
+              <div class="hud-label" style="color: #fff;">TIME LEFT</div>
+              <div id="hud-timer" class="timer-val">30s</div>
+            </div>
+
+            <!-- Right: Reps & Streak -->
+            <div class="hud-block" style="text-align: right;">
+              <div class="hud-label">VALID REPS</div>
+              <div id="hud-reps" class="hud-val-lg hud-val-cyan">0</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">
+                STREAK: <strong id="hud-streak" style="color: var(--neon-gold);">0</strong> | MULT: <strong id="hud-multiplier" style="color: var(--neon-magenta);">x1.0</strong>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Middle Progress Indicator Ring -->
+          <div class="hud-gauge-container">
+            <svg class="progress-ring" width="84" height="84">
+              <circle class="progress-ring-bg" stroke-width="6" fill="transparent" r="38" cx="42" cy="42" />
+              <circle id="progress-ring-circle" class="progress-ring-val" stroke-width="6" fill="transparent" r="38" cx="42" cy="42" />
+            </svg>
+            <div>
+              <div class="hud-label">REP PROGRESS</div>
+              <div id="progress-percentage" class="progress-percentage">0%</div>
+              <div id="metric-badge" class="metric-badge">READY</div>
+            </div>
+          </div>
+
+          <!-- Bottom Real-time Coaching Feedback Banner -->
+          <div class="hud-bottom-bar">
+            <div class="coaching-banner">
+              <span class="coach-icon">🎯</span>
+              <span id="hud-feedback" class="coaching-text">Position yourself in camera view</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Fullscreen Countdown Overlay -->
+        <div id="countdown-overlay" class="countdown-screen hidden">
+          <div id="countdown-text" class="countdown-number">3</div>
+          <div class="countdown-sub">GET IN POSITION!</div>
+        </div>
+
+      </div>
+
+      <!-- Controls Action Bar -->
+      <div class="viewport-controls-bar">
+        <div class="controls-left">
+          <button id="btn-start" class="btn-arcade-lg btn-arcade-primary">
+            ⚡ START WORKOUT
+          </button>
+          <button id="btn-pause" class="btn-arcade-md hidden">
+            ⏸ PAUSE
+          </button>
+          <button id="btn-stop" class="btn-arcade-md btn-arcade-danger hidden">
+            ⏹ FINISH
+          </button>
+        </div>
+        <div class="controls-right">
+          <button id="btn-camera" class="btn-arcade-sm" title="Start or stop webcam">
+            📷 ENABLE CAMERA
+          </button>
+          <button id="btn-demo-mode" class="btn-arcade-sm btn-arcade-warning" title="Test without a webcam!">
+            🤖 DEMO MODE: OFF
+          </button>
+          <button id="btn-flip-cam" class="btn-arcade-sm">
+            🔄 FLIP CAM
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Game Over Summary Modal -->
+  <div id="game-over-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title">🏁 SESSION COMPLETE</div>
+        <button class="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="game-over-summary">
+          
+          <div class="go-rank-card">
+            <div id="go-rank-grade" class="rank-grade">S</div>
+            <div id="go-rank-title" class="rank-title">CHAMPION</div>
+            <div id="go-new-record" class="record-badge hidden">🏆 NEW RECORD!</div>
+          </div>
+
+          <div class="go-stats-grid">
+            <div class="go-stat-card">
+              <div class="go-stat-label">TOTAL SCORE</div>
+              <div id="go-final-score" class="go-stat-value" style="color: var(--neon-gold);">0</div>
+            </div>
+            <div class="go-stat-card">
+              <div class="go-stat-label">REPS COMPLETED</div>
+              <div id="go-final-reps" class="go-stat-value" style="color: var(--neon-cyan);">0</div>
+            </div>
+            <div class="go-stat-card">
+              <div class="go-stat-label">MAX STREAK</div>
+              <div id="go-max-streak" class="go-stat-value" style="color: var(--neon-magenta);">0</div>
+            </div>
+            <div class="go-stat-card">
+              <div class="go-stat-label">EST. CALORIES</div>
+              <div id="go-calories" class="go-stat-value" style="color: var(--neon-green);">0</div>
+            </div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="btn-play-again" class="btn-arcade-md btn-arcade-primary">
+              🔄 PLAY AGAIN
+            </button>
+            <button id="btn-change-exercise" class="btn-arcade-md">
+              🎯 CHANGE EXERCISE
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Guide & Form Tutorial Modal -->
+  <div id="guide-modal" class="modal-overlay hidden">
+    <div class="modal-box" style="max-width: 680px;">
+      <div class="modal-header">
+        <div class="modal-title">📖 10 EXERCISE FORM GUIDE</div>
+        <button class="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="guide-exercise-list">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaderboards Modal -->
+  <div id="leaderboard-modal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div class="modal-title">🏆 ARCADE HALL OF FAME</div>
+        <button class="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="leaderboard-list">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic Scripts -->
+  <script src="js/geometry.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/exercises.js"></script>
+  <script src="js/pose-detector.js"></script>
+  <script src="js/game-engine.js"></script>
+  <script src="js/app.js"></script>
+
+</body>
+</html>

@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const soundBtn = document.getElementById('btn-toggle-sound');
   const guideBtn = document.getElementById('btn-open-guide');
   const leaderboardBtn = document.getElementById('btn-open-leaderboard');
+  const routinesBtn = document.getElementById('btn-open-routines');
 
   // Modals & Overlays
   const countdownOverlay = document.getElementById('countdown-overlay');
@@ -41,7 +42,15 @@ document.addEventListener('DOMContentLoaded', () => {
   const gameOverModal = document.getElementById('game-over-modal');
   const guideModal = document.getElementById('guide-modal');
   const leaderboardModal = document.getElementById('leaderboard-modal');
+  const routineModal = document.getElementById('routine-modal');
   const closeModalBtns = document.querySelectorAll('.btn-close-modal');
+
+  // Routine HUD Elements
+  const routineHudBar = document.getElementById('routine-hud-bar');
+  const routineHudName = document.getElementById('routine-hud-name');
+  const routineHudStep = document.getElementById('routine-hud-step');
+  const routineHudTarget = document.getElementById('routine-hud-target');
+  const routineHudNext = document.getElementById('routine-hud-next');
 
   // Game Over Elements
   const finalScoreEl = document.getElementById('go-final-score');
@@ -58,6 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const exerciseCardsContainer = document.getElementById('exercise-grid');
   const modeFreeBtn = document.getElementById('mode-free');
   const mode30sBtn = document.getElementById('mode-30s');
+  const modeRoutineBtn = document.getElementById('mode-routine');
 
   let animationFrameId = null;
   let lastFrameTime = performance.now();
@@ -159,9 +169,18 @@ document.addEventListener('DOMContentLoaded', () => {
     countdownText.classList.add('count-pulse');
   };
 
+  function formatTime(seconds) {
+    if (seconds >= 60) {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${seconds}s`;
+  }
+
   gameEngine.onTimeUpdate = (remaining) => {
-    timerEl.textContent = `${remaining}s`;
-    if (remaining <= 5) {
+    timerEl.textContent = formatTime(remaining);
+    if (remaining <= 5 && remaining > 0) {
       timerContainerEl.classList.add('urgent');
     } else {
       timerContainerEl.classList.remove('urgent');
@@ -169,6 +188,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   gameEngine.onStateChange = (state) => {
+    const isTimed = gameEngine.mode === 'timed' || gameEngine.mode === 'challenge_30s';
     if (state === 'countdown') {
       countdownOverlay.classList.remove('hidden');
       startBtn.classList.add('hidden');
@@ -177,7 +197,7 @@ document.addEventListener('DOMContentLoaded', () => {
     } else if (state === 'playing') {
       countdownOverlay.classList.add('hidden');
       pauseBtn.textContent = '⏸ PAUSE';
-      timerContainerEl.classList.toggle('hidden', gameEngine.mode !== 'challenge_30s');
+      timerContainerEl.classList.toggle('hidden', !isTimed);
     } else if (state === 'paused') {
       pauseBtn.textContent = '▶ RESUME';
       feedbackEl.textContent = 'SESSION PAUSED';
@@ -186,7 +206,7 @@ document.addEventListener('DOMContentLoaded', () => {
       pauseBtn.classList.add('hidden');
       stopBtn.classList.add('hidden');
       countdownOverlay.classList.add('hidden');
-      timerContainerEl.classList.add('hidden');
+      timerContainerEl.classList.toggle('hidden', !isTimed);
     } else if (state === 'game_over') {
       pauseBtn.classList.add('hidden');
       stopBtn.classList.add('hidden');
@@ -343,18 +363,55 @@ document.addEventListener('DOMContentLoaded', () => {
     soundBtn.classList.toggle('muted', isMuted);
   });
 
+  const timerPresetBtns = document.querySelectorAll('.btn-timer-preset');
+
+  function activateTimedMode(seconds = null) {
+    gameEngine.setMode('timed');
+    mode30sBtn.classList.add('active');
+    modeFreeBtn.classList.remove('active');
+    modeRoutineBtn.classList.remove('active');
+    routineHudBar.classList.add('hidden');
+    if (seconds !== null) {
+      gameEngine.setTimeLimit(seconds);
+    } else {
+      timerEl.textContent = formatTime(gameEngine.timeLimit);
+    }
+    timerContainerEl.classList.remove('hidden', 'urgent');
+  }
+
   modeFreeBtn.addEventListener('click', () => {
     audioEngine.playClick();
     gameEngine.setMode('free');
     modeFreeBtn.classList.add('active');
     mode30sBtn.classList.remove('active');
+    modeRoutineBtn.classList.remove('active');
+    timerContainerEl.classList.add('hidden');
+    routineHudBar.classList.add('hidden');
   });
 
   mode30sBtn.addEventListener('click', () => {
     audioEngine.playClick();
-    gameEngine.setMode('challenge_30s');
-    mode30sBtn.classList.add('active');
-    modeFreeBtn.classList.remove('active');
+    activateTimedMode();
+  });
+
+  modeRoutineBtn.addEventListener('click', () => {
+    audioEngine.playClick();
+    openRoutinePicker();
+  });
+
+  routinesBtn.addEventListener('click', () => {
+    audioEngine.playClick();
+    openRoutinePicker();
+  });
+
+  timerPresetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audioEngine.playClick();
+      timerPresetBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      const seconds = parseInt(btn.dataset.seconds, 10);
+      activateTimedMode(seconds);
+    });
   });
 
   playAgainBtn.addEventListener('click', () => {
@@ -376,8 +433,135 @@ document.addEventListener('DOMContentLoaded', () => {
       guideModal.classList.add('hidden');
       leaderboardModal.classList.add('hidden');
       gameOverModal.classList.add('hidden');
+      routineModal.classList.add('hidden');
     });
   });
+
+  // Routine System UI
+  let activeRoutineFilter = 'All';
+
+  function openRoutinePicker() {
+    renderRoutineFilters();
+    renderRoutineCards(activeRoutineFilter);
+    routineModal.classList.remove('hidden');
+  }
+
+  function renderRoutineFilters() {
+    const filterContainer = document.getElementById('routine-type-filters');
+    filterContainer.innerHTML = '';
+    ROUTINE_TYPES.forEach((type) => {
+      const btn = document.createElement('button');
+      btn.className = `btn-routine-filter ${type === activeRoutineFilter ? 'active' : ''}`;
+      btn.textContent = type;
+      btn.addEventListener('click', () => {
+        audioEngine.playClick();
+        activeRoutineFilter = type;
+        renderRoutineFilters();
+        renderRoutineCards(type);
+      });
+      filterContainer.appendChild(btn);
+    });
+  }
+
+  function renderRoutineCards(filterType) {
+    const list = document.getElementById('routine-list');
+    list.innerHTML = '';
+    const filtered = filterType === 'All'
+      ? ROUTINES
+      : ROUTINES.filter((r) => r.type === filterType);
+
+    filtered.forEach((routine) => {
+      const isSelected = gameEngine.mode === 'routine' && gameEngine.activeRoutine && gameEngine.activeRoutine.id === routine.id;
+      const card = document.createElement('div');
+      card.className = `routine-card ${isSelected ? 'active' : ''}`;
+
+      const stepsHtml = routine.steps
+        .map((s) => `<span class="routine-step-chip">${s.label}</span>`)
+        .join('');
+
+      card.innerHTML = `
+        <div>
+          <div class="routine-card-header">
+            <div class="routine-card-title">${routine.icon} ${routine.name}</div>
+            <span class="routine-type-badge">${routine.type} • ${routine.difficulty}</span>
+          </div>
+          <p class="routine-card-desc" style="margin-top:6px;">${routine.description}</p>
+        </div>
+        <div class="routine-steps-preview">${stepsHtml}</div>
+        <button class="btn-arcade-sm btn-arcade-primary btn-select-routine">
+          ${isSelected ? '✓ LOADED' : '▶ LOAD ROUTINE'}
+        </button>
+      `;
+
+      card.querySelector('.btn-select-routine').addEventListener('click', () => {
+        audioEngine.playClick();
+        selectRoutine(routine);
+        routineModal.classList.add('hidden');
+      });
+
+      list.appendChild(card);
+    });
+  }
+
+  function selectRoutine(routine) {
+    gameEngine.setRoutine(routine);
+    modeRoutineBtn.classList.add('active');
+    modeFreeBtn.classList.remove('active');
+    mode30sBtn.classList.remove('active');
+
+    const firstStep = routine.steps[0];
+    if (firstStep && firstStep.exerciseId) {
+      highlightExerciseCard(firstStep.exerciseId);
+      poseDetector.setSimExercise(firstStep.exerciseId);
+      const ex = EXERCISES[firstStep.exerciseId];
+      if (ex) {
+        exerciseNameEl.textContent = ex.name;
+        feedbackEl.textContent = `${routine.name} loaded! Click START WORKOUT.`;
+      }
+    }
+    routineHudBar.classList.remove('hidden');
+    updateRoutineHud(gameEngine.getRoutineStatus());
+  }
+
+  function highlightExerciseCard(exerciseId) {
+    document.querySelectorAll('.exercise-card').forEach((c) => {
+      c.classList.toggle('active', c.dataset.id === exerciseId);
+    });
+  }
+
+  function updateRoutineHud(status, isNewStep = false) {
+    if (!status || !status.step) return;
+    const { routine, stepIndex, totalSteps, step, nextStep, stepReps, timeRemaining } = status;
+    routineHudName.textContent = `${routine.icon} ${routine.name}`;
+    routineHudStep.textContent = `STEP ${stepIndex + 1}/${totalSteps}`;
+
+    if (step.durationSec) {
+      routineHudTarget.textContent = `${step.label} — ${formatTime(timeRemaining)}`;
+      timerContainerEl.classList.remove('hidden');
+      timerEl.textContent = formatTime(timeRemaining);
+    } else {
+      routineHudTarget.textContent = `${stepReps} / ${step.targetReps} REPS`;
+      timerContainerEl.classList.add('hidden');
+    }
+
+    routineHudNext.textContent = nextStep ? `NEXT: ${nextStep.label}` : 'FINAL STEP!';
+
+    if (isNewStep) {
+      if (step.exerciseId) {
+        highlightExerciseCard(step.exerciseId);
+        poseDetector.setSimExercise(step.exerciseId);
+        const ex = EXERCISES[step.exerciseId];
+        if (ex) exerciseNameEl.textContent = ex.name;
+      }
+      const cx = particleCanvas.width / 2;
+      const cy = particleCanvas.height / 2;
+      particleEngine.spawnFloatingText(step.label.toUpperCase(), cx, cy - 40, '#ff007f', 26, `STEP ${stepIndex + 1}/${totalSteps}`);
+    }
+  }
+
+  gameEngine.onRoutineUpdate = (status, isNewStep = false) => {
+    updateRoutineHud(status, isNewStep);
+  };
 
   // Guide Modal
   guideBtn.addEventListener('click', () => {
@@ -426,13 +610,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     keys.forEach((key) => {
-      const [exId, mode] = key.split('_');
-      const ex = EXERCISES[exId] || { name: exId, icon: '⚡' };
+      let title = key;
+      let icon = '⚡';
+      let modeLabel = 'Free';
+      if (key.startsWith('routine::')) {
+        const rId = key.split('::')[1];
+        const r = ROUTINES.find((item) => item.id === rId);
+        icon = r ? r.icon : '🏋️';
+        title = r ? r.name : rId;
+        modeLabel = 'Routine';
+      } else if (key.includes('::')) {
+        const parts = key.split('::');
+        const ex = EXERCISES[parts[0]] || { name: parts[0], icon: '⚡' };
+        icon = ex.icon;
+        title = ex.name;
+        if (parts[1] === 'timed') {
+          const secs = parseInt(parts[2], 10);
+          modeLabel = Number.isFinite(secs) && secs >= 60 ? `${secs / 60}m` : (parts[2] || 'Timed');
+        }
+      } else {
+        const [legacyEx, legacyMode] = key.split('_');
+        const ex = EXERCISES[legacyEx] || { name: legacyEx, icon: '⚡' };
+        icon = ex.icon;
+        title = ex.name;
+        modeLabel = legacyMode === '30s' ? '30s' : 'Free';
+      }
       const data = gameEngine.leaderboards[key];
       const row = document.createElement('div');
       row.className = 'leaderboard-row';
       row.innerHTML = `
-        <div class="lb-ex-name">${ex.icon} ${ex.name} <span class="lb-mode">(${mode === '30s' ? '30s' : 'Free'})</span></div>
+        <div class="lb-ex-name">${icon} ${title} <span class="lb-mode">(${modeLabel})</span></div>
         <div class="lb-stats">
           <span class="lb-score">${data.score.toLocaleString()} PTS</span>
           <span class="lb-reps">${data.reps} REPS</span>

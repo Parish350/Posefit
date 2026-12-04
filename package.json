@@ -4,7 +4,7 @@
   "description": "Webcam-powered fitness arcade game using TensorFlow.js and MoveNet",
   "main": "index.html",
   "scripts": {
-    "start": "npx serve .",
+    "start": "node server.js",
     "test": "node test/exercises.test.js"
   },
   "keywords": [

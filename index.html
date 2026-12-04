@@ -23,6 +23,7 @@
       <div class="badge-tag">TFJS MOVNET</div>
     </div>
     <div class="header-controls">
+      <button id="btn-open-routines" class="btn-arcade-sm">🏋️ ROUTINES</button>
       <button id="btn-toggle-sound" class="btn-arcade-sm">🔊 SOUND: ON</button>
       <button id="btn-open-leaderboard" class="btn-arcade-sm">🏆 HIGH SCORES</button>
       <button id="btn-open-guide" class="btn-arcade-sm">📖 GUIDE</button>
@@ -43,8 +44,19 @@
             ♾️ FREE PLAY
           </button>
           <button id="mode-30s" class="btn-mode-toggle">
-            ⏱️ 30s CHALLENGE
+            ⏱️ TIMED
           </button>
+          <button id="mode-routine" class="btn-mode-toggle">
+            🏋️ ROUTINE
+          </button>
+        </div>
+        <div id="timer-duration-group" class="timer-presets-group">
+          <button class="btn-timer-preset active" data-seconds="30">30s</button>
+          <button class="btn-timer-preset" data-seconds="60">1m</button>
+          <button class="btn-timer-preset" data-seconds="120">2m</button>
+          <button class="btn-timer-preset" data-seconds="300">5m</button>
+          <button class="btn-timer-preset" data-seconds="600">10m</button>
+          <button class="btn-timer-preset" data-seconds="900">15m</button>
         </div>
       </div>
 
@@ -114,7 +126,17 @@
           </div>
 
           <!-- Middle Progress Indicator Ring -->
-          <div class="hud-gauge-container">
+          <div style="display: flex; flex-direction: column; gap: 10px; align-items: flex-start;">
+            <div id="routine-hud-bar" class="hud-routine-bar hidden">
+              <div class="routine-hud-top">
+                <span id="routine-hud-name" class="routine-hud-title">🔥 HIIT CARDIO</span>
+                <span id="routine-hud-step" class="routine-hud-step">STEP 1/4</span>
+              </div>
+              <div id="routine-hud-target" class="routine-hud-target">0 / 12 REPS</div>
+              <div id="routine-hud-next" class="routine-hud-next">NEXT: Lunges ×10</div>
+            </div>
+
+            <div class="hud-gauge-container">
             <svg class="progress-ring" width="84" height="84">
               <circle class="progress-ring-bg" stroke-width="6" fill="transparent" r="38" cx="42" cy="42" />
               <circle id="progress-ring-circle" class="progress-ring-val" stroke-width="6" fill="transparent" r="38" cx="42" cy="42" />
@@ -124,6 +146,7 @@
               <div id="progress-percentage" class="progress-percentage">0%</div>
               <div id="metric-badge" class="metric-badge">READY</div>
             </div>
+          </div>
           </div>
 
           <!-- Bottom Real-time Coaching Feedback Banner -->
@@ -253,11 +276,30 @@
     </div>
   </div>
 
+  <!-- Routine Picker Modal -->
+  <div id="routine-modal" class="modal-overlay hidden">
+    <div class="modal-box" style="max-width: 720px;">
+      <div class="modal-header">
+        <div class="modal-title">🏋️ WORKOUT ROUTINES</div>
+        <button class="btn-close-modal">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="routine-type-filters" class="routine-filter-tabs">
+          <!-- Populated dynamically -->
+        </div>
+        <div id="routine-list" class="routine-cards-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Application Logic Scripts -->
   <script src="js/geometry.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/particles.js"></script>
   <script src="js/exercises.js"></script>
+  <script src="js/routines.js"></script>
   <script src="js/pose-detector.js"></script>
   <script src="js/game-engine.js"></script>
   <script src="js/app.js"></script>

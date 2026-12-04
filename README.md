@@ -126,3 +126,14 @@ npm test
 | 10 - 13 | **B** | ATHLETE |
 | 6 - 9 | **C** | CONTENDER |
 | 0 - 5 | **D** | ROOKIE |
+
+---
+
+## 🌐 GitHub Pages Deployment
+
+This repository includes a GitHub Actions workflow at `.github/workflows/deploy.yml` that runs syntax checks and unit tests, then deploys the static app to GitHub Pages.
+
+1. Push your repository to GitHub (`main` or `master` branch).
+2. In your GitHub repo, go to **Settings → Pages**.
+3. Under **Build and deployment → Source**, select **GitHub Actions**.
+4. Every push to `main`/`master` (or manual run from the **Actions** tab) will automatically test and deploy the live HTTPS site (required for webcam access in production).
